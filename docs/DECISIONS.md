@@ -14,3 +14,6 @@ Each SDK concept is learned when a phase needs it, not by reading the docs cover
 
 ## 005. Quorum never pushes to the original repository
 Quorum reads issues from msiemens/tinydb but pushes only to my fork. The upstream push URL is set to DISABLED in git, so pushing there is impossible, not just discouraged.
+
+## 006. Dev set is 3 real issues, planted bugs come later
+TinyDB has few old issues with a linked fix, so the dev set is #591, #218 and #32. Planted bugs will be used to stress-test the finished system, not for the final score, because a planted bug's answer is already known and tends to be easier than a real bug.
