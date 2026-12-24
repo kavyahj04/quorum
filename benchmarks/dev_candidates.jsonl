@@ -1,0 +1,3 @@
+{"issue": 591, "issue_url": "https://github.com/msiemens/tinydb/issues/591", "fix_pr": 616, "base_commit": null, "source_files": ["tinydb/table.py"], "test_files": ["tests/test_tinydb.py"], "merged_at": "2026-05-21"}
+{"issue": 218, "issue_url": "https://github.com/msiemens/tinydb/issues/218", "fix_pr": 256, "base_commit": null, "source_files": ["tinydb/database.py"], "test_files": ["tests/test_tinydb.py"], "merged_at": "2018-12-04"}
+{"issue": 32, "issue_url": "https://github.com/msiemens/tinydb/issues/32", "fix_pr": 33, "base_commit": null, "source_files": ["tinydb/queries.py"], "test_files": ["tests/test_queries.py"], "merged_at": "2014-10-13"}
