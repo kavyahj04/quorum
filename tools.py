@@ -7,6 +7,7 @@ SETTINGS = load_settings()
 MAX_ENTRIES = 200
 MAX_LINES = 200
 MAX_FILE_BYTES = 1_000_000
+MAX_MATCHES = 50
 
 def list_dir(repo: Path, folder: str) -> list[str]:
     target = safe_path(repo, folder)
@@ -80,7 +81,60 @@ def read_file(path:str, start_line: int, end_line:int) -> str:
         return read_lines(SETTINGS.target_repo_path, path, start_line, end_line)
     except(UnsafePathError, FileNotFoundError, ValueError) as e:
         return f"Error: {e}"
-            
+
+
+def search(repo:Path, pattern:str, folder:str) -> list[str]:
+    if not pattern.strip():
+        raise ValueError("pattern must not be empty")
+    
+    start = safe_path(repo, folder)
+
+    if not start.is_dir():
+        raise NotADirectoryError(f"Not a folder: {folder}")
+
+    matches = []
+
+    for f in sorted(start.rglob("*")):
+        inside = f.relative_to(repo)
+        if any(part in BLOCKED_FOLDERS for part in inside.parts):
+            continue
+        if f.name.startswith(".env") or f.is_symlink() or not f.is_file():
+            continue
+        if f.stat().st_size > MAX_FILE_BYTES:
+            continue
+        try:
+            text = f.read_text(encoding="utf-8")
+        except UnicodeDecodeError:
+            continue
+        for n, line in enumerate(text.splitlines(), start=1):
+            if pattern in line:
+                matches.append(f"{inside.as_posix()}:{n}: {line.strip()}")
+    return matches
+
+@function_tool
+def search_code(pattern:str, folder:str) -> str:
+    """Find lines that contain an exact piece of text, across the files of the repository.
+
+    Each match is shown as path:line_number: line. The search is case-sensitive.
+    Use read_file afterwards to see the code around a match.
+
+    Args:
+        pattern: The exact text to look for, like "def search" or "doc_id".
+        folder: Folder to search in, relative to the repository root. Use "" for the whole repository.
+    """
+    try:
+        matches = search(SETTINGS.target_repo_path, pattern, folder)
+    except (UnsafePathError, NotADirectoryError, ValueError) as e:
+        return f"Error: {e}"
+
+    if not matches:
+        return f"No matches for {pattern}"
+    if len(matches) > MAX_MATCHES:
+        hidden = len(matches) - MAX_MATCHES
+        matches = matches[:MAX_MATCHES] + [f" and {hidden} more. Try a smaller folder or a more specific pattern"]
+
+    return "\n".join(matches)
+
 if __name__ == "__main__":
     repo = SETTINGS.target_repo_path
 
@@ -95,15 +149,29 @@ if __name__ == "__main__":
     # print(list_files.description)
     # print(list_files.params_json_schema)
 
-    print("\n== read_lines ==")
-    print(read_lines(repo, "tinydb/table.py", 1, 10))
+    # print("\n== read_lines ==")
+    # print(read_lines(repo, "tinydb/table.py", 1, 10))
 
-    print("\n== the tools schema ==")
-    print(read_file.params_json_schema)
+    # print("\n== the tools schema ==")
+    # print(read_file.params_json_schema)
+
+    # print("\n== expected errors ==")
+    # for args in [(".env", 1, 5), ("tinydb", 1, 5), ("tinydb/table.py", 99999, 100000)]:
+    #     try:
+    #         read_lines(repo, *args)
+    #     except (UnsafePathError, FileNotFoundError, ValueError) as e:
+    #         print("Error:", e)
+
+    print("\n== search ==")
+    for m in search(repo, "def search", "tinydb"):
+        print(m)
+
+    print("\n== search_code schema ==")
+    print(search_code.params_json_schema)
 
     print("\n== expected errors ==")
-    for args in [(".env", 1, 5), ("tinydb", 1, 5), ("tinydb/table.py", 99999, 100000)]:
+    for args in [("", ""), ("x", "../../"), ("x", "tinydb/table.py")]:
         try:
-            read_lines(repo, *args)
-        except (UnsafePathError, FileNotFoundError, ValueError) as e:
-            print("Error:", e)
+            search(repo, *args)
+        except (UnsafePathError, NotADirectoryError, ValueError) as e:
+            print("Error:", e) 
