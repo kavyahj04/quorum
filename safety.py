@@ -1,6 +1,6 @@
 from pathlib import Path
 
-BLOCKED_FOLDERS = {".git", ".venv", "__pycache__"}
+BLOCKED_FOLDERS = {".git", ".venv", "__pycache__", ".pytest_cache", ".mypy_cache", ".DS_Store", ".coverage"}
 
 class UnsafePathError(Exception):
     """Raised when a path is outside the repo or in a blocked place."""
