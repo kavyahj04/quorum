@@ -1,5 +1,9 @@
+import json
+import subprocess
 from pathlib import Path
+
 from agents import function_tool
+
 from config import load_settings
 from safety import BLOCKED_FOLDERS, UnsafePathError, safe_path
 
@@ -8,11 +12,16 @@ MAX_ENTRIES = 200
 MAX_LINES = 200
 MAX_FILE_BYTES = 1_000_000
 MAX_MATCHES = 50
+UPSTREAM_REPO = "msiemens/tinydb"
+PLANTED_DIR = Path(__file__).resolve().parent / "benchmarks" / "planted"
+GH_TIMEOUT_SECONDS = 30
+MAX_ISSUE_CHARS = 8000
+
 
 def list_dir(repo: Path, folder: str) -> list[str]:
     target = safe_path(repo, folder)
     if not target.is_dir():
-        raise NotADirectoryError(f"Not a folder : {folder}")
+        raise NotADirectoryError(f"Not a folder: {folder}")
     entries = []
 
     for p in sorted(target.iterdir()):
@@ -35,7 +44,7 @@ def list_files(folder:str) -> str:
     try:
         entries = list_dir(SETTINGS.target_repo_path, folder)
     except(UnsafePathError, NotADirectoryError) as e:
-        return f"Error : {e}"
+        return f"Error: {e}"
     
     if not entries:
         return "(empty folder)"
@@ -128,12 +137,60 @@ def search_code(pattern:str, folder:str) -> str:
         return f"Error: {e}"
 
     if not matches:
-        return f"No matches for {pattern}"
+        return f"No matches for {pattern!r}"
     if len(matches) > MAX_MATCHES:
         hidden = len(matches) - MAX_MATCHES
-        matches = matches[:MAX_MATCHES] + [f" and {hidden} more. Try a smaller folder or a more specific pattern"]
+        matches = matches[:MAX_MATCHES] + [f"... and {hidden} more. Try a smaller folder or a more specific pattern"]
 
     return "\n".join(matches)
+
+def fetch_github_issue(number:int) -> str:
+    result = subprocess.run(
+        ["gh", "issue", "view", str(number), "--repo", UPSTREAM_REPO, "--json", "number,title,body,state"],
+        capture_output=True,
+        text=True,
+        timeout=GH_TIMEOUT_SECONDS
+    )
+
+    if result.returncode != 0:
+        raise LookupError(f"Could not fetch issue #{number}: {result.stderr.strip()}")
+    
+    data = json.loads(result.stdout)
+    body = data["body"] or "(no description)"
+    return f"Issue #{data['number']}: {data['title']}\nState: {data['state']}\n\n{body}"
+
+def read_planted_issue(issue_id:str) -> str:
+    name = issue_id.removeprefix("planted/")
+    path = safe_path(PLANTED_DIR, name +".md")
+    if not path.is_file():
+        raise LookupError(f"No Planted issue named {name!r}.")
+    return path.read_text(encoding="utf-8")
+
+def fetch_issue(issue_id:str) -> str:
+    issue_id = issue_id.strip()
+    if issue_id.startswith("planted/"):
+        return read_planted_issue(issue_id)
+    if not issue_id.isdigit():
+        raise ValueError(f"Issue id must be a number like '591' or 'planted/001', got {issue_id!r}.")
+    return fetch_github_issue(int(issue_id))
+
+@function_tool
+def get_issue(issue_id: str) -> str:
+    """Get the title and description of the issue to investigate.
+
+    Args:
+        issue_id: A TinyDB issue number like "591", or a planted issue like "planted/001".
+    """
+
+    try:
+        text = fetch_issue(issue_id)
+    except (ValueError, LookupError, UnsafePathError) as e:
+        return f"Error: {e}"
+    except subprocess.TimeoutExpired:
+        return "Error: GitHub took too long to answer. Try again."
+    if len(text) > MAX_ISSUE_CHARS:
+        text = text[:MAX_ISSUE_CHARS] + "\n... (issue text cut)"
+    return text
 
 if __name__ == "__main__":
     repo = SETTINGS.target_repo_path
@@ -162,16 +219,29 @@ if __name__ == "__main__":
     #     except (UnsafePathError, FileNotFoundError, ValueError) as e:
     #         print("Error:", e)
 
-    print("\n== search ==")
-    for m in search(repo, "def search", "tinydb"):
-        print(m)
+    # print("\n== search ==")
+    # for m in search(repo, "def search", "tinydb"):
+    #     print(m)
 
-    print("\n== search_code schema ==")
-    print(search_code.params_json_schema)
+    # print("\n== search_code schema ==")
+    # print(search_code.params_json_schema)
+
+    # print("\n== expected errors ==")
+    # for args in [("", ""), ("x", "../../"), ("x", "tinydb/table.py")]:
+    #     try:
+    #         search(repo, *args)
+    #     except (UnsafePathError, NotADirectoryError, ValueError) as e:
+    #         print("Error:", e) 
+    print("== fetch_issue 591 ==")
+    print(fetch_issue("591")[:500])
+
+    print("\n== get_issue description ==")
+    print(get_issue.description)
+    print(get_issue.params_json_schema)
 
     print("\n== expected errors ==")
-    for args in [("", ""), ("x", "../../"), ("x", "tinydb/table.py")]:
+    for issue_id in ["#591", "99999999", "planted/001"]:
         try:
-            search(repo, *args)
-        except (UnsafePathError, NotADirectoryError, ValueError) as e:
-            print("Error:", e) 
+            fetch_issue(issue_id)
+        except (ValueError, LookupError) as e:
+            print("Error:", e)
