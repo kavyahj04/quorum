@@ -1,7 +1,12 @@
 import sys
+import time
 
-from checker import check_finding
+from agents import MaxTurnsExceeded
+
+from checker import check_finding, fix_line_numbers
 from config import load_settings
+from observability.logger import cost_usd, new_run_id, write_log
+from observability.schema import StageLog
 from researcher import research, revise
 
 SETTINGS = load_settings()
@@ -17,23 +22,60 @@ def feedback_for(problems: list[str]) -> str:
     )
 
 def run(issue_id: str) -> bool:
-    result = research(issue_id)
+    run_id = new_run_id()
+    result = None
+    feedback = ""
+    total_cost = 0.0
 
     for attempt in range(1, SETTINGS.max_attempts+1):
-        finding = result.final_output
-        problems = check_finding(SETTINGS.target_repo_path, finding)
-        print(f"Attempt {attempt}: {len(finding.locations)} locations, {len(problems)} problems")
+        started = time.perf_counter()
+        fixed = 0
+        try:
+            result = research(issue_id) if result is None else revise(result, feedback)
+            usage = result.context_wrapper.usage
+            fixed = fix_line_numbers(SETTINGS.target_repo_path, result.final_output)
+            problems = check_finding(SETTINGS.target_repo_path, result.final_output)
+            outcome = "failure" if problems else "success"
+        except MaxTurnsExceeded as e:
+            # result keeps its old value, so the next attempt repeats this step.
+            usage = e.run_data.context_wrapper.usage
+            problems = [f"the agent used all {SETTINGS.max_turns} turns without an answer"]
+            outcome = "error"
+        seconds = time.perf_counter() - started
 
+        cost = cost_usd(SETTINGS.model, usage.input_tokens, usage.output_tokens)
+        total_cost += cost
+
+        write_log(StageLog(
+            run_id=run_id,
+            issue=issue_id,
+            stage="RESEARCHING",
+            agent="Researcher",
+            attempt=attempt,
+            tokens_in=usage.input_tokens,
+            tokens_out=usage.output_tokens,
+            cost_usd=cost,
+            duration_ms=int(seconds * 1000),
+            outcome=outcome,
+        ))
+        print(f"Attempt {attempt}: {len(problems)} problems, {fixed} line numbers fixed, "
+              f"{usage.input_tokens + usage.output_tokens} tokens, ${cost:.4f}, {seconds:.1f}s")
+
+       
         if not problems:
-            print("PASS")
+            print(f"PASS (run {run_id}, total ${total_cost:.4f})")
             return True
 
         for problem in problems:
             print(" -", problem)
-        if attempt < SETTINGS.max_attempts:
-            result = revise(result, feedback_for(problems))
-    
-    print("FAIL")
+
+        if total_cost >= SETTINGS.cost_ceiling_usd:
+            print(f"STOPPED: cost ceiling ${SETTINGS.cost_ceiling_usd} reached")
+            return False
+        if outcome != "error":
+            feedback = feedback_for(problems)
+
+    print(f"FAIL (run {run_id}, total ${total_cost:.4f})")
     return False
 
 if __name__ == "__main__":

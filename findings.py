@@ -1,5 +1,9 @@
+import re
 from typing import Literal
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
+
+# Matches the line number read_file adds, like "361 | " or "361 ".
+LINE_NUMBER = re.compile(r"^\s*\d+(?: \| ?| |$)")
 
 class CodeLocation(BaseModel):
     path : str = Field(description="File path relative to the repository root, like 'tinydb/table.py'.")
@@ -7,6 +11,16 @@ class CodeLocation(BaseModel):
     start_line : int = Field(description="Line number of the FIRST line of the excerpt, as shown by read_file.")
     end_line: int = Field(description="Line number of the LAST line of the excerpt, as shown by read_file.")
     why_relevant : str = Field(description="One or two sentences on how this code relates to the issue.")
+
+    @field_validator("excerpt")
+    @classmethod
+    def remove_line_numbers(cls, text: str) -> str:
+        lines = text.splitlines()
+        filled = [line for line in lines if line.strip()]
+        # Only clean when every non-empty line starts with a number, so normal code is untouched.
+        if filled and all(LINE_NUMBER.match(line) for line in filled):
+            return "\n".join(LINE_NUMBER.sub("", line) for line in lines)
+        return text
 
 class ResearchFinding(BaseModel):
     issue_id: str = Field(description="The issue id you investigated, like '591'.")

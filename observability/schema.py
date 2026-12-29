@@ -12,7 +12,7 @@ Outcome = Literal["success", "failure", "blocked", "error"]
 
 class StageLog(BaseModel):
     run_id: str
-    issue: int
+    issue: str
     stage: Stage
     agent: str
     attempt: int
