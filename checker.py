@@ -10,6 +10,22 @@ MAX_EXCERPT_LINES = 30
 def normalize(text_lines: list[str]) -> list[str] :
     return [line.strip() for line in text_lines if line.strip()]
 
+def locate(lines:list[str], excerpt:str) -> list[tuple[int, int]]:
+    wanted = normalize(excerpt.splitlines())
+    if not wanted:
+        return []
+    
+    kept = [(n, line.strip()) for n, line in enumerate(lines, start=1) if line.strip()]
+    texts = [text for _, text in kept]
+    size = len(wanted)
+
+    spots = []
+    for i in range(len(texts)-size + 1):
+        if texts[i : i + size] == wanted:
+            spots.append((kept[i][0], kept[i + size - 1][0]))
+    return spots
+
+
 def check_location(repo:Path, loc:CodeLocation) -> list[str]:
     where = f"{loc.path}:{loc.start_line}-{loc.end_line}"
 
@@ -35,7 +51,23 @@ def check_location(repo:Path, loc:CodeLocation) -> list[str]:
     real = normalize(lines[loc.start_line-1:loc.end_line])
     claimed = normalize(loc.excerpt.splitlines())
     if claimed != real:
-        problems.append(f"{where}: excerpt does not match the file")
+        spots = locate(lines, loc.excerpt)
+        if len(spots) == 1:
+            start, end = spots[0]
+            problems.append(
+                f"{where}: wrong line numbers. This excerpt is actually at lines {start}-{end}. "
+                f"Use start_line={start} and end_line={end}."
+            )
+        elif len(spots) > 1:
+            problems.append(
+                f"{where}: this excerpt appears {len(spots)} times in the file, at {spots[:3]}. "
+                f"Add more lines so it is unique."
+            )
+        else:
+            problems.append(
+                f"{where}: this excerpt was not found anywhere in {loc.path}. "
+                f"Copy the code exactly from read_file."
+            )
     return problems
     
 def check_finding(repo:Path, finding:ResearchFinding) -> list[str]:

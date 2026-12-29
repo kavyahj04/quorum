@@ -3,9 +3,9 @@ from pydantic import BaseModel, Field
 
 class CodeLocation(BaseModel):
     path : str = Field(description="File path relative to the repository root, like 'tinydb/table.py'.")
-    start_line : int = Field(description="First line of the relevant code, counting from 1.")
-    end_line: int = Field(description="Last line of the relevant code, inclusive.")
-    excerpt: str = Field(description="The exact code from those lines, copied without changes.")
+    excerpt: str = Field(description="The exact code you are citing, copied without changes.")
+    start_line : int = Field(description="Line number of the FIRST line of the excerpt, as shown by read_file.")
+    end_line: int = Field(description="Line number of the LAST line of the excerpt, as shown by read_file.")
     why_relevant : str = Field(description="One or two sentences on how this code relates to the issue.")
 
 class ResearchFinding(BaseModel):

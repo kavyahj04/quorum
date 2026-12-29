@@ -31,7 +31,7 @@ def list_dir(repo: Path, folder: str) -> list[str]:
         entries.append(short+"/" if p.is_dir() else short)
     return entries
 
-
+# TOOL 1
 @function_tool
 def list_files(folder:str) -> str:
     """ List the files and folders directly inside one folder of the repository.
@@ -75,7 +75,7 @@ def read_lines(repo:Path, path:str, start:int, end:int) -> str:
     header = f"{path} (lines {start}-{end} of {total})"
     return header + "\n" + "\n".join(numbered)
 
-
+# TOOL 2
 @function_tool
 def read_file(path:str, start_line: int, end_line:int) -> str:
     """ Read a range of lines from a file in the repository, with line numbers.
@@ -120,6 +120,7 @@ def search(repo:Path, pattern:str, folder:str) -> list[str]:
                 matches.append(f"{inside.as_posix()}:{n}: {line.strip()}")
     return matches
 
+# TOOL 3
 @function_tool
 def search_code(pattern:str, folder:str) -> str:
     """Find lines that contain an exact piece of text, across the files of the repository.
@@ -174,6 +175,7 @@ def fetch_issue(issue_id:str) -> str:
         raise ValueError(f"Issue id must be a number like '591' or 'planted/001', got {issue_id!r}.")
     return fetch_github_issue(int(issue_id))
 
+# TOOL 4
 @function_tool
 def get_issue(issue_id: str) -> str:
     """Get the title and description of the issue to investigate.
