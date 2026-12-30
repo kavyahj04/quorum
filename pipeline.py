@@ -5,6 +5,7 @@ from agents import MaxTurnsExceeded
 
 from checker import check_finding, fix_line_numbers
 from config import load_settings
+from findings import ResearchFinding
 from observability.logger import cost_usd, new_run_id, write_log
 from observability.schema import StageLog
 from researcher import research, revise
@@ -21,7 +22,7 @@ def feedback_for(problems: list[str]) -> str:
         "then return the corrected finding"
     )
 
-def run(issue_id: str) -> bool:
+def run(issue_id: str) -> ResearchFinding:
     run_id = new_run_id()
     result = None
     feedback = ""
@@ -57,6 +58,7 @@ def run(issue_id: str) -> bool:
             cost_usd=cost,
             duration_ms=int(seconds * 1000),
             outcome=outcome,
+            lines_fixed = fixed
         ))
         print(f"Attempt {attempt}: {len(problems)} problems, {fixed} line numbers fixed, "
               f"{usage.input_tokens + usage.output_tokens} tokens, ${cost:.4f}, {seconds:.1f}s")
@@ -64,19 +66,19 @@ def run(issue_id: str) -> bool:
        
         if not problems:
             print(f"PASS (run {run_id}, total ${total_cost:.4f})")
-            return True
+            return result.final_output
 
         for problem in problems:
             print(" -", problem)
 
         if total_cost >= SETTINGS.cost_ceiling_usd:
             print(f"STOPPED: cost ceiling ${SETTINGS.cost_ceiling_usd} reached")
-            return False
+            return None
         if outcome != "error":
             feedback = feedback_for(problems)
 
     print(f"FAIL (run {run_id}, total ${total_cost:.4f})")
-    return False
+    return None
 
 if __name__ == "__main__":
     issue_id = sys.argv[1] if len(sys.argv) > 1 else "591"

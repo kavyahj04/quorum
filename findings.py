@@ -1,5 +1,6 @@
 import re
 from typing import Literal
+
 from pydantic import BaseModel, Field, field_validator
 
 # Matches the line number read_file adds, like "361 | " or "361 ".
@@ -58,5 +59,5 @@ if __name__ == "__main__":
     print("\n== a bad value ==")
     try:
         ResearchFinding(**{**example.model_dump(), "confidence": "very high"})
-    except Exception as e:
+    except Exception as e:  # noqa: BLE001 - demo: print whatever error comes back
         print(type(e).__name__, "→", str(e).splitlines()[0])

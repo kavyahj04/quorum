@@ -21,3 +21,4 @@ class StageLog(BaseModel):
     cost_usd: float
     duration_ms: int
     outcome: Outcome
+    lines_fixed: int = 0

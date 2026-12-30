@@ -2,7 +2,7 @@ from pathlib import Path
 
 from config import load_settings
 from findings import CodeLocation, ResearchFinding
-from safety import safe_path, UnsafePathError
+from safety import UnsafePathError, safe_path
 
 SETTINGS = load_settings()
 MAX_EXCERPT_LINES = 30
@@ -102,15 +102,15 @@ def check_location(repo:Path, loc:CodeLocation) -> list[str]:
     # Send one message per location, so the feedback never contradicts itself.
     if not spots:
         return [
-            f"{where}: this excerpt was not found anywhere in {loc.path}. "
-            f"{first_difference(lines, claimed, loc.start_line)}"
-            f"Copy at most {MAX_EXCERPT_LINES} lines exactly from read_file, without skipping any."
+            (f"{where}: this excerpt was not found anywhere in {loc.path}. "
+             f"{first_difference(lines, claimed, loc.start_line)}"
+             f"Copy at most {MAX_EXCERPT_LINES} lines exactly from read_file, without skipping any.")
         ]
     if len(spots) > 1:
         places = ", ".join(f"{s}-{e}" for s, e in spots[:3])
         return [
-            f"{where}: this excerpt appears {len(spots)} times in the file, at lines {places}. "
-            f"Use the exact start and end of the one you mean, at most {MAX_EXCERPT_LINES} lines."
+            (f"{where}: this excerpt appears {len(spots)} times in the file, at lines {places}. "
+             f"Use the exact start and end of the one you mean, at most {MAX_EXCERPT_LINES} lines.")
         ]
 
     # Exactly one place, so start and end are the real line numbers.
@@ -118,16 +118,16 @@ def check_location(repo:Path, loc:CodeLocation) -> list[str]:
     span = end - start + 1
     if span > MAX_EXCERPT_LINES:
         return [
-            f"{where}: this code is at lines {start}-{end}, which is {span} lines. "
-            f"The limit is {MAX_EXCERPT_LINES}. Choose a smaller block inside lines {start}-{end}: "
-            f"only the part that handles the issue, without the signature and docstring. "
-            f"start_line must be the first line of that smaller block, so do not keep {start} "
-            f"and just cut the end."
+            (f"{where}: this code is at lines {start}-{end}, which is {span} lines. "
+             f"The limit is {MAX_EXCERPT_LINES}. Choose a smaller block inside lines {start}-{end}: "
+             f"only the part that handles the issue, without the signature and docstring. "
+             f"start_line must be the first line of that smaller block, so do not keep {start} "
+             f"and just cut the end.")
         ]
     if not matches:
         return [
-            f"{where}: wrong line numbers. This excerpt is actually at lines {start}-{end}. "
-            f"Use start_line={start} and end_line={end}."
+            (f"{where}: wrong line numbers. This excerpt is actually at lines {start}-{end}. "
+             f"Use start_line={start} and end_line={end}.")
         ]
     return []
 
